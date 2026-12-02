@@ -15,12 +15,12 @@
 ## 1. Project Overview
 
 - 프로젝트명: FinFit — 금융성향 기반 금융상품 추천 서비스
-- 개발 기간: 2026.05.18 ~ 2026.06.26 (기획 포함, SSAFY 15기 1학기 관통 프로젝트). 배포는 약 석 달 뒤인 2026.09.12에 따로 했습니다
+- 개발 기간: 2026.05.18 ~ 2026.06.26 (기획 포함, 삼성청년SW·AI아카데미 프로젝트). 배포는 약 석 달 뒤인 2026.09.12에 따로 했습니다
 - 팀 구성: 2명 (백엔드 1 · 프론트엔드 1)
 - 담당 역할: 팀장, 백엔드 전체
-- GitHub: https://github.com/luster-woo/finance_pjt
+- GitHub: https://github.com/luster-woo/FinFit
 - 기술 스택: Python · Django · Django REST Framework · SimpleJWT · APScheduler · SQLite(개발) · PostgreSQL 16(배포) · Docker Compose · nginx · gunicorn · AWS EC2
-- 외부 API: 금융감독원 FinLife · SSAFY GMS · Gemini 1.5 Flash · yfinance · RSS · Kakao Local/Mobility
+- 외부 API: 금융감독원 FinLife · 교육과정 제공 LLM API(GMS) · Gemini 1.5 Flash · yfinance · RSS · Kakao Local/Mobility
 
 ## 2. My Contribution
 
@@ -46,7 +46,7 @@
                       ↓              ↓
                  FinLife API    yfinance · RSS
 
-   추천 · 상담 · 번역 · 브리핑 → GMS → Gemini → 규칙 기반 점수(추천만)
+   추천 · 상담 · 번역 · 브리핑 → 기본 LLM API → Gemini → 규칙 기반 점수(추천만)
 ```
 
 - 서버 간 통신: 브라우저와 Django는 REST·JWT. 외부 AI 호출은 20초 타임아웃을 두고 요청 예외·빈 응답·JSON 파싱 실패를 모두 실패로 봅니다
@@ -60,15 +60,15 @@
 |---|---|---|---|
 | 상품 수집과 조회 분리 | 목록을 열 때마다 외부 API를 불러 느린 응답 | Django ORM · `IsAdminUser` | 캐시가 아니라 수집 분리. 상품은 관리자가 다시 수집해야 갱신 |
 | 추천 기준 정의 | 같은 입력에도 순위와 근거가 달라지는 문제 | LLM 프롬프트 · 규칙 기반 점수 | 금리(비율)와 만기 예상 이자(금액)를 별도 항목으로 분리 |
-| AI 대체 경로 | 외부 AI가 멈춰도 추천은 나오게 | GMS → Gemini → 규칙 기반 점수 | 처음에는 추천에만 있었고, 나머지 세 기능에는 장애 뒤에 추가 |
+| AI 대체 경로 | 외부 AI가 멈춰도 추천은 나오게 | 기본 LLM API → Gemini → 규칙 기반 점수 | 처음에는 추천에만 있었고, 나머지 세 기능에는 장애 뒤에 추가 |
 | 역방향 문항 보정 | 한쪽으로만 답하는 응답 편향 | 단위 테스트 | 보정을 빼면 성향이 거꾸로 나오는 것을 극단 응답으로 확인 |
 | 스케줄러 분리(배포) | 웹 서버는 여러 개, 주기 작업은 하나 | Docker Compose · gunicorn | `RUN_MAIN`은 runserver에만 있는 값이라 전용 컨테이너로 분리 |
 
 ## 5. Technical Challenges
 
-| Situation | Cause | Solution | Result |
+| 상황 | 원인 | 해결 | 결과 |
 |---|---|---|---|
-| 발표 이틀 전 번역·AI 상담·주간 브리핑이 멈춤 | 팀이 같이 쓰는 GMS 사용량 한도 초과 | 가벼운 모델로 바꾸고 사용량을 더 받아 복구, 그 뒤 대체 경로 추가 | 추천은 멈추지 않았고 세 기능은 발표 전에 복구 |
+| 발표 이틀 전 번역·AI 상담·주간 브리핑이 멈춤 | 팀이 같이 쓰는 LLM API 사용량 한도 초과 | 가벼운 모델로 바꾸고 사용량을 더 받아 복구, 그 뒤 대체 경로 추가 | 추천은 멈추지 않았고 세 기능은 발표 전에 복구 |
 | 주식 뉴스 제목이 전부 빈 값 | yfinance 응답 구조 변경 | 새 위치에서 먼저 읽고 없으면 기존 위치 | 제목이 다시 표시됨 |
 | 배포하면 스케줄러가 오류 없이 꺼질 구조 | 중복 실행 방지에 쓰던 값이 gunicorn에는 없음 | 스케줄러 전용 컨테이너 | 배포 전에 고쳐 서버에서는 겪지 않음 |
 | 컨테이너는 떴는데 밖에서 접속되지 않음 | 보안 그룹 인바운드 누락 | 서버 안쪽부터 바깥으로 순서대로 확인 | 서버에서 막힌 네 건 모두 해결 ([배포일지](./deploy/배포일지.md)) |
@@ -84,7 +84,7 @@
 - 로컬 값과 배포 값은 잰 위치가 달라 서로 비교하지 않습니다
 - 성향 검사 로직 단위 테스트 18개 (발표 뒤에 추가)
 - 추천 일관성: 목돈·기간 조합 50가지를 두 번씩 돌려 추천 상품, 순위, 근거 문장이 같은지 확인
-- GMS 장애 복구에 걸린 시간은 기록하지 않았습니다
+- LLM API 장애 복구에 걸린 시간은 기록하지 않았습니다
 
 ## 7. Retrospective
 
@@ -95,8 +95,8 @@
 ## 실행 방법
 
 ```bash
-git clone https://github.com/luster-woo/finance_pjt.git
-cd finance_pjt
+git clone https://github.com/luster-woo/FinFit.git
+cd FinFit
 
 # 백엔드
 pip install -r requirements.txt
